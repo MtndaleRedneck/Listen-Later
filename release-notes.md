@@ -1,3 +1,11 @@
+## What's new in 1.12.2
+
+December 2, 2026. A properly centered mic and gentler buttons.
+
+Improved:
+- The logo's mic stem now sits centered on its base. The app icon, the feed cover art and the website images all carry the fixed logo.
+- The light top edge on filled buttons is subtler, the same 20% lift the other apps use.
+
 ## What's new in 1.12.1
 
 November 26, 2026. The top of the app no longer jumps when you switch screens.
