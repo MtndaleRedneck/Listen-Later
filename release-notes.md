@@ -5,6 +5,7 @@ December 2, 2026. A properly centered mic and gentler buttons.
 Improved:
 - The logo's mic stem now sits centered on its base. The app icon, the feed cover art and the website images all carry the fixed logo.
 - The light top edge on filled buttons is subtler, the same 20% lift the other apps use.
+- The status-bar notification icon now matches the fixed logo: the mic's base sits centered under the stem with a clean, sharp join.
 
 ## What's new in 1.12.1
 
