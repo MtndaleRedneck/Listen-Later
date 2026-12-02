@@ -159,7 +159,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Pinned cover-art hash: the review package names this value. Update it in the
           # same commit whenever docs/podcast-cover-3000.png changes.
-          EXPECTED_COVER_SHA256: 67a5ffa246860845f300326a594f39d780a03bf0bb545a1bff39fbf37c587b59
+          EXPECTED_COVER_SHA256: 9f6add5c9d686d06625b3659c4cbd9f5e6b3279e76acd76172a7f8b5cb1d1355
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           TAG=v$VERSION

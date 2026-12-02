@@ -12,8 +12,8 @@ android {
         minSdk = 31
         targetSdk = 34
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 20
-        versionName = "1.12.1"
+        versionCode = 21
+        versionName = "1.12.2"
     }
 
     // Release signing key is private and never committed. CI passes it in through environment
