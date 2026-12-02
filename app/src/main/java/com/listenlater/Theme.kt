@@ -19,8 +19,9 @@ val Muted = Color(0xFF9696A0)
 /** Default accent: muted sage. The accent is the user's pick from [Swatches] (see [UiPrefs]). */
 const val SAGE_ARGB: Long = 0xFF6F9C7E
 val Sage: Color get() = UiPrefs.accent
-/** Accent lightened toward white: the top of accent gradients and the label color on tinted pills. */
-val SageL: Color get() = lighten(UiPrefs.accent, 0.30f)
+/** Accent lightened toward white: the top of accent gradients. 20%, the standard across the apps
+ * (BingeMote's accentTop). Text stays at 30% - see [SageText]. */
+val SageL: Color get() = lighten(UiPrefs.accent, 0.20f)
 /** Label color on accent fills: reads at least 4.5:1 on every swatch. */
 val OnSage = Color(0xFF0C0C0E)
 val Red = Color(0xFFE5484D)
@@ -76,7 +77,7 @@ val DarkTileGradient: Brush = Brush.verticalGradient(listOf(Color(0xFF383842), C
 val Yellow = Color(0xFFFFBE3C)
 /** Pill label colors: the same hues, lightened so text on the 12% tint stays at or above 4.5:1 (worst case over Card2 2E2E36: red 4.81, sage 5.43, muted 5.15, amber 6.24). */
 val RedText = Color(0xFFFF8A8E)
-val SageText: Color get() = SageL
+val SageText: Color get() = lighten(UiPrefs.accent, 0.30f)
 val MutedText = Color(0xFFB4B4BE)
 
 @Composable
