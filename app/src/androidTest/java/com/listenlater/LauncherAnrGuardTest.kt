@@ -28,8 +28,18 @@ class LauncherAnrGuardTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val guardDiag: (String, Bitmap?) -> Unit = { n, _ -> android.util.Log.i("LauncherAnr", "diagnose($n)") }
 
+    /**
+     * The emulator can show a REAL "Pixel Launcher isn't responding" dialog at any time. Dismiss it with a throwaway
+     * guard first so these tests count only their own dialog; the guard under test then starts from zero clicks.
+     * Failures are ignored here on purpose: this only clears the stage, the assertions below stay unchanged.
+     */
+    private fun clearRealLauncherDialog() {
+        runCatching { LauncherAnrGuard(diagnose = guardDiag).waitOut("pre-clear") }
+    }
+
     private fun withDialog(title: String, body: (waitClicks: AtomicInteger) -> Unit) {
         val ctx = inst.targetContext
+        clearRealLauncherDialog()
         runCatching { inst.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS") }
         val clicks = AtomicInteger()
         ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java).putExtra("demo", true)).use { sc ->
@@ -48,8 +58,8 @@ class LauncherAnrGuardTest {
     @Test fun launcherDialogIsFoundAndWaitIsClickedExactlyOncePerScan_thenFailsAtTheLimit() {
         withDialog("Pixel Launcher isn't responding") { clicks ->
             val g = LauncherAnrGuard(maxClicks = 2, diagnose = guardDiag)
-            g.waitOut("t1"); assertEquals(1, g.clicks); assertEquals(1, clicks.get())
-            g.waitOut("t2"); assertEquals(2, g.clicks); assertEquals(2, clicks.get())
+            g.waitOut("t1"); assertEquals("own dialog clicked once", 1, clicks.get())
+            g.waitOut("t2"); assertEquals("own dialog clicked twice", 2, clicks.get())
             try { g.waitOut("t3"); fail("expected the click limit to fail") }
             catch (e: AssertionError) { assertTrue(e.message, e.message!!.contains("still present after 2 Wait clicks")) }
             assertEquals("no click beyond the limit", 2, clicks.get())
@@ -74,6 +84,7 @@ class LauncherAnrGuardTest {
 
     @Test fun noDialogMeansNoClickAndNoFailure() {
         val ctx = inst.targetContext
+        clearRealLauncherDialog()
         ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java).putExtra("demo", true)).use {
             val g = LauncherAnrGuard(diagnose = guardDiag)
             g.waitOut("none"); assertEquals(0, g.clicks)
