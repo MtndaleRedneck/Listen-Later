@@ -1,3 +1,10 @@
+## What's new in 1.12.3
+
+December 2, 2026. The website's pictures now always show the new look.
+
+Fixed:
+- The picture that appears when the website link is shared, and the app screenshots on the site, could stay stuck on the old artwork. They now refresh like the site's other images.
+
 ## What's new in 1.12.2
 
 December 2, 2026. A properly centered mic and gentler buttons.
