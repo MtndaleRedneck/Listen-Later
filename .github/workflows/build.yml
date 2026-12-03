@@ -449,11 +449,11 @@ jobs:
           # check-runs can only be created on a SHA GitHub knows, so the scanned-clean commit goes to a
           # temporary unprotected ref first; main is pushed only with the green check in place.
           TMP="pg-gate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # The temp ref must not linger when the check-run or the main push fails.
+          trap 'git push origin --delete "$TMP" >/dev/null 2>&1 || true; rm -f "$RUNNER_TEMP/pg.txt"' EXIT
           git push origin "HEAD:refs/heads/$TMP"
-          gh api repos/${{ github.repository }}/check-runs -f name=privacy-guard -f head_sha="$NEW_SHA" -f status=completed -f conclusion=success -f output.title="privacy-guard" -f output.summary="scan clean ($BASE..$NEW_SHA)"
+          gh api repos/${{ github.repository }}/check-runs -f name=privacy-guard -f head_sha="$NEW_SHA" -f status=completed -f conclusion=success -f "output[title]=privacy-guard" -f "output[summary]=scan clean ($BASE..$NEW_SHA)"
           git push origin HEAD:main
-          git push origin --delete "$TMP"
-          rm -f "$RUNNER_TEMP/pg.txt"
 
   # Launcher icon shots, only when manually dispatched from a non-main branch.
   icon-shots:
