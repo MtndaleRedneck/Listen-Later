@@ -18,6 +18,29 @@
 # failure prints the on-screen packages and texts, the full ui.xml, and the
 # logcat evidence, and says which window was on top.
 set -x
+# Launcher ANR guard (CI, same root fix as LauncherAnrGuardTest and run 48018103511): launching
+# the app backgrounds the emulator's Pixel Launcher; under host load it ANRs and its real system
+# "isn't responding" dialog then covers the app (publish run 48021738753: 7 launcher ANRs in one
+# baseline loop). Force-stop both launcher packages up front so no launcher ANR is ever queued;
+# nothing in this script needs the launcher or presses HOME.
+stop_launcher() {
+  adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+  adb shell am force-stop com.android.launcher3 >/dev/null 2>&1 || true
+}
+# Answer a system ANR dialog's Wait button and stop the hung launcher. Never touches the app:
+# callers check for the app's own failure before invoking this.
+dismiss_anr() {
+  adb shell rm -f /sdcard/anr.xml >/dev/null 2>&1
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || return 0
+  A=$(adb shell cat /sdcard/anr.xml 2>/dev/null)
+  case "$A" in *"aerr_wait"*"isn't responding"*) ;; *) return 0;; esac
+  echo "system 'isn't responding' window on top (not the app): answering Wait and stopping the launcher"
+  B=$(echo "$A" | grep -o 'aerr_wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '[0-9]\+,[0-9]\+\]\[[0-9]\+,[0-9]\+' | head -1)
+  N=$(echo "$B" | sed 's/[^0-9]/ /g'); set -- $N
+  [ -n "$4" ] && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  stop_launcher
+}
+stop_launcher
 PKG=com.listenlater
 NEW_APK=$(ls ListenLater-v*.apk | grep -v debug | head -1)
 [ -n "$NEW_APK" ] || { echo "UPGRADE SMOKE FAIL: no new release APK artifact"; exit 1; }
@@ -78,17 +101,18 @@ answer_external_anr() {
   fi
   # The emulator's launcher can stay hung so the same dialog returns after every Wait (real runs
   # 45659190054 and 45663287071: all 15 tries covered). Only when the dialog names the LAUNCHER,
-  # stop that process (never the app under test) so it restarts clean; the caller relaunches the app.
+  # stop that process (never the app under test) and leave it stopped; the caller relaunches the app.
   if echo "$UI" | grep -q "Pixel Launcher isn't responding"; then
     # Diagnostic only: the launcher ANR reason as logcat recorded it (host-side filter, read-only).
     echo "LAUNCHER-ANR-LOG:"; adb logcat -d | grep -E "ANR in com.google.android.apps.nexuslauncher|Reason: " | tail -4
     echo "stopping the hung system launcher (not the app) so the dialog does not return"
+    # Stop BOTH launcher packages and do NOT restart the launcher: the KEYCODE_HOME this used to
+    # send restarted it straight back into the same wedge under CI load (publish run 48021738753:
+    # 7 launcher ANRs in one baseline loop, the dialog covering every dump). The caller relaunches
+    # the app itself with am start right after this; the launcher is not needed again this run.
     adb shell am force-stop com.google.android.apps.nexuslauncher
+    adb shell am force-stop com.android.launcher3
     sleep 3
-    # Readiness step after the launcher stop: wait for a real focused window, and send HOME only when one exists
-    # (never into a window-less launcher). The caller's relaunch of the app follows unchanged.
-    wait_for_focus after-launcher-stop 30
-    if [ "$FOCUS_READY" = 1 ]; then adb shell input keyevent KEYCODE_HOME; sleep 2; fi
   fi
   return 0   # answering (or finding nothing to answer) is normal, never a failure
 }
@@ -172,6 +196,7 @@ run_one() {
   # long ago, and grants survive install -r.
   adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 
+  stop_launcher
   wait_for_focus before-seed-$OLD_TAG 90
   adb logcat -c
   # Queue a share on the old version with no session (unique valid-shaped id).
