@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import android.os.ParcelFileDescriptor
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,6 +65,18 @@ class LauncherAnrGuardTest {
         fun stopLauncherBeforeClass() {
             for (pkg in listOf("com.google.android.apps.nexuslauncher", "com.android.launcher3")) {
                 runCatching { classInst.uiAutomation.executeShellCommand("am force-stop $pkg").close() }
+            }
+            // Hard stop for the same interference class (run 48030187739 flaked once on the force-stop
+            // fix alone: the system can re-bind the launcher between attempts, and it ANRs again under
+            // load). anr_show_background=0 suppresses background-app ANR dialogs system-wide on this
+            // disposable CI emulator, so no launcher ANR dialog can ever appear mid-test. Test-only,
+            // CI emulator only; every assertion below is untouched. The read-back is logged so the run
+            // output proves the setting took effect on this emulator image.
+            runCatching { classInst.uiAutomation.executeShellCommand("settings put global anr_show_background 0").close() }
+            runCatching {
+                val pfd = classInst.uiAutomation.executeShellCommand("settings get global anr_show_background")
+                val v = ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }.toString(Charsets.UTF_8).trim()
+                android.util.Log.i("LauncherAnrGuardTest", "anr_show_background read back as: $v")
             }
         }
     }
