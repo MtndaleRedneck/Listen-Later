@@ -15,7 +15,7 @@ val Card = Color(0xFF26262D)
 val Card2 = Color(0xFF2E2E36)
 val NavBg = Color(0xFF232328)
 val TextC = Color(0xFFF5F5F7)
-val Muted = Color(0xFF9696A0)
+val Muted = Color(0xFFA0A0AA)
 /** Default accent: muted sage. The accent is the user's pick from [Swatches] (see [UiPrefs]). */
 const val SAGE_ARGB: Long = 0xFF6F9C7E
 val Sage: Color get() = UiPrefs.accent

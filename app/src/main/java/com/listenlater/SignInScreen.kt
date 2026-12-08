@@ -133,19 +133,7 @@ fun SignInScreen(store: CredStore, onLoggedIn: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
 
-    // Launcher icon drawn into a bitmap once, for the header above the card.
     val context = LocalContext.current
-    val appIcon = remember {
-        context.getDrawable(R.mipmap.ic_launcher_round)?.let { d ->
-            val w = d.intrinsicWidth.coerceAtLeast(1)
-            val h = d.intrinsicHeight.coerceAtLeast(1)
-            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-            val canvas = android.graphics.Canvas(bmp)
-            d.setBounds(0, 0, w, h)
-            d.draw(canvas)
-            bmp.asImageBitmap()
-        }
-    }
 
     fun refreshCaptcha(serverUrl: String) {
         scope.launch {
@@ -249,14 +237,8 @@ fun SignInScreen(store: CredStore, onLoggedIn: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 22.dp, top = 22.dp)
         ) {
-            appIcon?.let {
-                Image(
-                    bitmap = it,
-                    contentDescription = null,
-                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
-                )
-                Spacer(Modifier.width(12.dp))
-            }
+            AppIcon(34.dp)
+            Spacer(Modifier.width(12.dp))
             Text("Listen Later", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = TextC)
         }
         Column(
