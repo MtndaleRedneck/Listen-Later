@@ -5,9 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -22,7 +19,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,7 +80,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -119,14 +114,6 @@ object Session {
     var updateOffered = false
 }
 
-private fun Drawable.toImageBitmap(): androidx.compose.ui.graphics.ImageBitmap {
-    val bmp = Bitmap.createBitmap(intrinsicWidth.coerceAtLeast(1), intrinsicHeight.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bmp)
-    setBounds(0, 0, canvas.width, canvas.height)
-    draw(canvas)
-    return bmp.asImageBitmap()
-}
-
 // Stemmed up-arrow matching the approved Top pill design (material-icons-core has only the chevron).
 private val TopArrowIcon: ImageVector = ImageVector.Builder(
     name = "TopArrow",
@@ -141,10 +128,8 @@ private val TopArrowIcon: ImageVector = ImageVector.Builder(
 
 @Composable
 private fun AppHeader(onSettings: () -> Unit, connected: Boolean) {
-    val ctx = LocalContext.current
-    val icon = remember { ctx.packageManager.getApplicationIcon(ctx.packageName).toImageBitmap() }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.screenHeaderRow()) {
-        Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
+        AppIcon(34.dp)
         Spacer(Modifier.width(8.dp))
         val titleSize = headerTitleSize(capForPill = true)
         Text("Listen Later", modifier = Modifier.testTag("screen_title"), fontSize = titleSize, fontWeight = FontWeight.Bold, color = TextC, maxLines = 1, overflow = TextOverflow.Ellipsis)
