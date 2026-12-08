@@ -28,7 +28,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * the real dialog's Wait too, and the guard's own click count no longer matches the test dialog's counter. The
  * assertions on the app's own behavior stay strict; an attempt where the two counts diverge (or a scan throws on a
  * dialog that is not ours) is interference, so the attempt is discarded and retried on a freshly cleared stage, up
- * to 3 attempts. Only a stage where the real dialog keeps coming back through every attempt fails the test.
+ * to 6 attempts with a 2 s backoff so the launcher can settle between them. Only a stage where the real
+ * dialog keeps coming back through every attempt fails the test. (3 attempts proved too few under sustained
+ * launcher ANRs: publish run 48007537184 and attempt-5 run 48010970471 each burned all 3 on real dialogs.)
  */
 @RunWith(AndroidJUnit4::class)
 class LauncherAnrGuardTest {
@@ -46,7 +48,7 @@ class LauncherAnrGuardTest {
      * assertions below stay unchanged.
      */
     private fun clearRealLauncherDialog() {
-        repeat(4) {
+        repeat(6) {
             val clearer = LauncherAnrGuard(diagnose = guardDiag)
             runCatching { clearer.waitOut("pre-clear") }
             if (clearer.clicks == 0) return
@@ -65,8 +67,9 @@ class LauncherAnrGuardTest {
         runCatching { inst.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS") }
         var lastInterference: RealDialogInterference? = null
         var attempt = 0
-        while (attempt < 3) {
+        while (attempt < 6) {
             attempt++
+            if (lastInterference != null) Thread.sleep(2000)
             clearRealLauncherDialog()
             val clicks = AtomicInteger()
             try {
@@ -94,7 +97,7 @@ class LauncherAnrGuardTest {
                 lastInterference = e
             }
         }
-        throw AssertionError("real launcher ANR dialog kept interfering through 3 attempts", lastInterference)
+        throw AssertionError("real launcher ANR dialog kept interfering through 6 attempts", lastInterference)
     }
 
     /** Interference check for between guard calls: the guard's clicks must equal our dialog's received clicks. */
