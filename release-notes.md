@@ -1,3 +1,11 @@
+## What's new in 1.12.4
+
+December 8, 2026. The app icon now matches your phone's icon shape, and text colors match the shared design.
+
+Fixed:
+- The app's picture on the sign-in and status screens is the real launcher icon, cut by Android into whatever shape your phone uses, instead of a pre-rounded copy.
+- Secondary text is a touch lighter, matching the other apps.
+
 ## What's new in 1.12.3
 
 December 2, 2026. The website's pictures now always show the new look.
