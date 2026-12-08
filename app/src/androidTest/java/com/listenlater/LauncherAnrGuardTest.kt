@@ -140,12 +140,18 @@ class LauncherAnrGuardTest {
         withDialog("Listen Later isn't responding") { g, clicks ->
             try {
                 g.waitOut("t")
+                // Same enumeration lag the first test settles for: a freshly shown dialog can be invisible
+                // to the first scan on a loaded emulator, so settle once and scan again before failing.
+                Thread.sleep(1500)
+                g.waitOut("t-settle")
                 fail("expected an unexpected-dialog failure")
             } catch (e: AssertionError) {
                 val expected = "unexpected ANR dialog (not the launcher): 'Listen Later isn't responding'"
                 if (e.message == null || !e.message!!.contains(expected)) {
                     // A real system dialog with a different title can make the guard throw first; retry clean.
                     if (e.message != null && e.message!!.contains("unexpected ANR dialog")) throw RealDialogInterference("t: guard threw on a real dialog: '${e.message}'")
+                    // A real launcher dialog during the settle scan takes the guard's clicks instead.
+                    if (g.clicks != clicks.get()) throw RealDialogInterference("t: guard threw '${e.message}' after clicking ${g.clicks}, our dialog received ${clicks.get()}")
                     throw e
                 }
             }
