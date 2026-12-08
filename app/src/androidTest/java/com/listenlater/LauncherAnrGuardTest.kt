@@ -22,67 +22,136 @@ import java.util.concurrent.atomic.AtomicInteger
  * (title text + a "Wait" button that counts clicks and does not dismiss) and runs the guard's branches:
  * dismiss-with-Wait, 4-click limit, other-app ANR title fails, no dialog = no click. It proves window
  * enumeration plus the handler branches, not that the emulator's launcher produces the same view tree.
+ *
+ * Real-dialog interference (Dec 4-8 runs 47430298491, 47596769704, 47997475585): on loaded CI hosts the emulator's
+ * Pixel Launcher ANRs for real and the system dialog REAPPEARS after the pre-clear, mid-test. The guard then clicks
+ * the real dialog's Wait too, and the guard's own click count no longer matches the test dialog's counter. The
+ * assertions on the app's own behavior stay strict; an attempt where the two counts diverge (or a scan throws on a
+ * dialog that is not ours) is interference, so the attempt is discarded and retried on a freshly cleared stage, up
+ * to 3 attempts. Only a stage where the real dialog keeps coming back through every attempt fails the test.
  */
 @RunWith(AndroidJUnit4::class)
 class LauncherAnrGuardTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val guardDiag: (String, Bitmap?) -> Unit = { n, _ -> android.util.Log.i("LauncherAnr", "diagnose($n)") }
 
+    /** A real system ANR dialog touched this attempt; retry on a freshly cleared stage. */
+    private class RealDialogInterference(msg: String) : Exception(msg)
+
     /**
      * The emulator can show a REAL "Pixel Launcher isn't responding" dialog at any time. Dismiss it with a throwaway
      * guard first so these tests count only their own dialog; the guard under test then starts from zero clicks.
-     * Failures are ignored here on purpose: this only clears the stage, the assertions below stay unchanged.
+     * The launcher can hang again right after a Wait click, so clear repeatedly until a scan finds nothing to click
+     * (dialog gone) or the attempts run out. Failures are ignored here on purpose: this only clears the stage, the
+     * assertions below stay unchanged.
      */
     private fun clearRealLauncherDialog() {
-        runCatching { LauncherAnrGuard(diagnose = guardDiag).waitOut("pre-clear") }
-    }
-
-    private fun withDialog(title: String, body: (waitClicks: AtomicInteger) -> Unit) {
-        val ctx = inst.targetContext
-        clearRealLauncherDialog()
-        runCatching { inst.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS") }
-        val clicks = AtomicInteger()
-        ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java).putExtra("demo", true)).use { sc ->
-            var dlg: Dialog? = null
-            sc.onActivity { a ->
-                val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(60, 60, 60, 60) }
-                col.addView(TextView(a).apply { text = title; textSize = 20f })
-                col.addView(Button(a).apply { text = "Wait"; setOnClickListener { clicks.incrementAndGet() } })
-                dlg = Dialog(a).apply { setContentView(col); show() }
-            }
-            inst.waitForIdleSync()
-            try { body(clicks) } finally { sc.onActivity { dlg?.dismiss() } }
+        repeat(4) {
+            val clearer = LauncherAnrGuard(diagnose = guardDiag)
+            runCatching { clearer.waitOut("pre-clear") }
+            if (clearer.clicks == 0) return
+            Thread.sleep(1500)
         }
     }
 
+    /**
+     * Shows the test's own dialog and runs [body] with a fresh guard. Any attempt where the guard's clicks do not
+     * match the dialog's own counter (a real dialog took some) or where a scan throws on a dialog that is not ours
+     * is retried on a freshly cleared stage, up to 3 attempts. The body's own assertions stay strict on every
+     * attempt.
+     */
+    private fun withDialog(title: String, maxClicks: Int = 4, body: (guard: LauncherAnrGuard, waitClicks: AtomicInteger) -> Unit) {
+        val ctx = inst.targetContext
+        runCatching { inst.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS") }
+        var lastInterference: RealDialogInterference? = null
+        var attempt = 0
+        while (attempt < 3) {
+            attempt++
+            clearRealLauncherDialog()
+            val clicks = AtomicInteger()
+            try {
+                ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java).putExtra("demo", true)).use { sc ->
+                    var dlg: Dialog? = null
+                    sc.onActivity { a ->
+                        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(60, 60, 60, 60) }
+                        col.addView(TextView(a).apply { text = title; textSize = 20f })
+                        col.addView(Button(a).apply { text = "Wait"; setOnClickListener { clicks.incrementAndGet() } })
+                        dlg = Dialog(a).apply { setContentView(col); show() }
+                    }
+                    inst.waitForIdleSync()
+                    val g = LauncherAnrGuard(maxClicks = maxClicks, diagnose = guardDiag)
+                    try {
+                        body(g, clicks)
+                        if (g.clicks != clicks.get()) throw RealDialogInterference("guard clicked ${g.clicks} Waits but our dialog received ${clicks.get()} (attempt $attempt)")
+                        return
+                    } catch (e: RealDialogInterference) {
+                        lastInterference = e
+                    } finally {
+                        sc.onActivity { dlg?.dismiss() }
+                    }
+                }
+            } catch (e: RealDialogInterference) {
+                lastInterference = e
+            }
+        }
+        throw AssertionError("real launcher ANR dialog kept interfering through 3 attempts", lastInterference)
+    }
+
+    /** Interference check for between guard calls: the guard's clicks must equal our dialog's received clicks. */
+    private fun noInterference(g: LauncherAnrGuard, clicks: AtomicInteger, step: String) {
+        if (g.clicks != clicks.get()) throw RealDialogInterference("$step: guard clicked ${g.clicks}, our dialog received ${clicks.get()}")
+    }
+
     @Test fun launcherDialogIsFoundAndWaitIsClickedExactlyOncePerScan_thenFailsAtTheLimit() {
-        withDialog("Pixel Launcher isn't responding") { clicks ->
-            val g = LauncherAnrGuard(maxClicks = 2, diagnose = guardDiag)
+        withDialog("Pixel Launcher isn't responding", maxClicks = 2) { g, clicks ->
             g.waitOut("t1")
             // Window enumeration can lag a freshly shown dialog on a loaded emulator (the guard's own
             // doc records this from run 45770391929): settle once and scan again before asserting.
-            if (clicks.get() == 0) { Thread.sleep(1500); g.waitOut("t1-settle") }
+            if (clicks.get() == 0 && g.clicks == 0) { Thread.sleep(1500); g.waitOut("t1-settle") }
+            noInterference(g, clicks, "t1")
             assertEquals("own dialog clicked once", 1, clicks.get())
-            g.waitOut("t2"); assertEquals("own dialog clicked twice", 2, clicks.get())
-            try { g.waitOut("t3"); fail("expected the click limit to fail") }
-            catch (e: AssertionError) { assertTrue(e.message, e.message!!.contains("still present after 2 Wait clicks")) }
+            g.waitOut("t2")
+            noInterference(g, clicks, "t2")
+            assertEquals("own dialog clicked twice", 2, clicks.get())
+            try {
+                g.waitOut("t3")
+                fail("expected the click limit to fail")
+            } catch (e: AssertionError) {
+                if (e.message == null || !e.message!!.contains("still present after 2 Wait clicks")) {
+                    if (g.clicks != clicks.get()) throw RealDialogInterference("t3: guard threw '${e.message}' after clicking ${g.clicks}, our dialog received ${clicks.get()}")
+                    throw e
+                }
+            }
+            noInterference(g, clicks, "t3")
             assertEquals("no click beyond the limit", 2, clicks.get())
         }
     }
 
     @Test fun typographicApostropheLauncherTitleIsAlsoHandled() {
-        withDialog("Pixel Launcher isn\u2019t responding") { clicks ->
-            val g = LauncherAnrGuard(diagnose = guardDiag)
-            g.waitOut("t"); assertEquals(1, clicks.get())
+        withDialog("Pixel Launcher isn\u2019t responding") { g, clicks ->
+            g.waitOut("t")
+            if (clicks.get() == 0 && g.clicks == 0) { Thread.sleep(1500); g.waitOut("t-settle") }
+            noInterference(g, clicks, "t")
+            assertEquals(1, clicks.get())
         }
     }
 
     @Test fun anotherAppsAnrDialogFailsImmediatelyWithItsTitle_andNoWaitIsClicked() {
-        withDialog("Listen Later isn't responding") { clicks ->
-            val g = LauncherAnrGuard(diagnose = guardDiag)
-            try { g.waitOut("t"); fail("expected an unexpected-dialog failure") }
-            catch (e: AssertionError) { assertTrue(e.message, e.message!!.contains("unexpected ANR dialog (not the launcher): 'Listen Later isn't responding'")) }
-            assertEquals(0, clicks.get()); assertEquals(0, g.clicks)
+        withDialog("Listen Later isn't responding") { g, clicks ->
+            try {
+                g.waitOut("t")
+                fail("expected an unexpected-dialog failure")
+            } catch (e: AssertionError) {
+                val expected = "unexpected ANR dialog (not the launcher): 'Listen Later isn't responding'"
+                if (e.message == null || !e.message!!.contains(expected)) {
+                    // A real system dialog with a different title can make the guard throw first; retry clean.
+                    if (e.message != null && e.message!!.contains("unexpected ANR dialog")) throw RealDialogInterference("t: guard threw on a real dialog: '${e.message}'")
+                    throw e
+                }
+            }
+            noInterference(g, clicks, "t")
+            assertEquals(0, clicks.get())
+            assertEquals(0, g.clicks)
         }
     }
 
