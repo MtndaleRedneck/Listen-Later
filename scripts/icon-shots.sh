@@ -19,11 +19,15 @@ dismiss_anr() {
   adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || return 0
   A=$(adb shell cat /sdcard/anr.xml 2>/dev/null)
   case "$A" in *"aerr_wait"*"isn't responding"*) ;; *) return 0;; esac
-  echo "system 'isn't responding' window on top (not the app): answering Wait and stopping the launcher"
+  echo "system 'isn't responding' window on top (not the app): answering Wait and restarting the launcher clean"
   B=$(echo "$A" | grep -o 'aerr_wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '[0-9]\+,[0-9]\+\]\[[0-9]\+,[0-9]\+' | head -1)
   N=$(echo "$B" | sed 's/[^0-9]/ /g'); set -- $N
   [ -n "$4" ] && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
   stop_launcher
+  # This script's subject IS the launcher: after stopping the hung one, restart it clean with
+  # HOME before the drawer/home interactions continue (unlike the app-UI scripts, which leave it dead).
+  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+  sleep 3
 }
 
 # Prefer the debug APK so run-as works for the share smoke test.
