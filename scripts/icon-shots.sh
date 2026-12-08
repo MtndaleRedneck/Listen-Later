@@ -1,6 +1,31 @@
 #!/usr/bin/env bash
 # Capture the launcher home screen and app drawer with the installed debug APK's icon.
 set -x
+
+# Launcher ANR guard (CI, same root fix as LauncherAnrGuardTest and run 48018103511): under host
+# load the Pixel Launcher can ANR and its real system "isn't responding" dialog then covers the
+# screen (publish run 48021738753). This script photographs the launcher, so there is no up-front
+# force-stop here; dismiss_anr answers a real ANR dialog's Wait button mid-run instead.
+stop_launcher() {
+  # NOT called up front in this script: the launcher itself is the screenshot subject. Only
+  # dismiss_anr uses it, after a real ANR, and the script's own KEYCODE_HOME restarts it clean.
+  adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+  adb shell am force-stop com.android.launcher3 >/dev/null 2>&1 || true
+}
+# Answer a system ANR dialog's Wait button and stop the hung launcher. Never touches the app:
+# callers check for the app's own failure before invoking this.
+dismiss_anr() {
+  adb shell rm -f /sdcard/anr.xml >/dev/null 2>&1
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || return 0
+  A=$(adb shell cat /sdcard/anr.xml 2>/dev/null)
+  case "$A" in *"aerr_wait"*"isn't responding"*) ;; *) return 0;; esac
+  echo "system 'isn't responding' window on top (not the app): answering Wait and stopping the launcher"
+  B=$(echo "$A" | grep -o 'aerr_wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '[0-9]\+,[0-9]\+\]\[[0-9]\+,[0-9]\+' | head -1)
+  N=$(echo "$B" | sed 's/[^0-9]/ /g'); set -- $N
+  [ -n "$4" ] && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  stop_launcher
+}
+
 # Prefer the debug APK so run-as works for the share smoke test.
 APK=$(ls ListenLater-debug-v*.apk 2>/dev/null | head -1)
 [ -z "$APK" ] && APK=$(ls ListenLater-v*.apk 2>/dev/null | head -1)
@@ -37,6 +62,7 @@ find_icon() {
 # drawer may need a second swipe to reach all apps / L row
 for i in 1 2 3; do
   if find_icon; then break; fi
+  dismiss_anr
   adb shell input swipe 540 2000 540 900 400
   sleep 2
 done

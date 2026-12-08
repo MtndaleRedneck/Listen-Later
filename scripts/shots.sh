@@ -1,6 +1,30 @@
 #!/usr/bin/env bash
 # Runs inside the CI emulator: installs the debug APK and captures real screens with demo data.
 set -x
+
+# Launcher ANR guard (CI, same root fix as LauncherAnrGuardTest and run 48018103511): launching
+# the app backgrounds the emulator's Pixel Launcher; under host load it ANRs and its real system
+# "isn't responding" dialog then covers the app (publish run 48021738753: 7 launcher ANRs in one
+# baseline loop). Force-stop both launcher packages up front so no launcher ANR is ever queued;
+# nothing in this script needs the launcher or presses HOME.
+stop_launcher() {
+  adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+  adb shell am force-stop com.android.launcher3 >/dev/null 2>&1 || true
+}
+# Answer a system ANR dialog's Wait button and stop the hung launcher. Never touches the app:
+# callers check for the app's own failure before invoking this.
+dismiss_anr() {
+  adb shell rm -f /sdcard/anr.xml >/dev/null 2>&1
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || return 0
+  A=$(adb shell cat /sdcard/anr.xml 2>/dev/null)
+  case "$A" in *"aerr_wait"*"isn't responding"*) ;; *) return 0;; esac
+  echo "system 'isn't responding' window on top (not the app): answering Wait and stopping the launcher"
+  B=$(echo "$A" | grep -o 'aerr_wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '[0-9]\+,[0-9]\+\]\[[0-9]\+,[0-9]\+' | head -1)
+  N=$(echo "$B" | sed 's/[^0-9]/ /g'); set -- $N
+  [ -n "$4" ] && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  stop_launcher
+}
+stop_launcher
 APK=app/build/outputs/apk/debug/app-debug.apk
 OUT=docs/screenshots
 mkdir -p $OUT
@@ -15,6 +39,7 @@ shot() {
   adb shell am start -n com.listenlater/.MainActivity "${@:2}"
   for i in $(seq 1 15); do
     sleep 2
+    dismiss_anr
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "Listen Later"; then break; fi
   done
