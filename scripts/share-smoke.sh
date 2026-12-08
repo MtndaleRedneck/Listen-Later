@@ -17,6 +17,9 @@ set -x
 stop_launcher() {
   adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
   adb shell am force-stop com.android.launcher3 >/dev/null 2>&1 || true
+  # Belt and braces on the disposable CI emulator: never show background-app ANR dialogs at all.
+  adb shell settings put global anr_show_background 0 >/dev/null 2>&1 || true
+  echo "anr_show_background read back as: $(adb shell settings get global anr_show_background 2>/dev/null | tr -d '')"
 }
 # Answer the Pixel Launcher ANR dialog's Wait button and stop the hung launcher. Title-scoped
 # to the launcher dialog only; the app's own ANR dialog never matches and is never dismissed.
