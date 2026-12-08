@@ -27,14 +27,16 @@ stop_launcher() {
   adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
   adb shell am force-stop com.android.launcher3 >/dev/null 2>&1 || true
 }
-# Answer a system ANR dialog's Wait button and stop the hung launcher. Never touches the app:
-# callers check for the app's own failure before invoking this.
+# Answer the Pixel Launcher ANR dialog's Wait button and stop the hung launcher. Title-scoped
+# to the launcher dialog only; the app's own ANR dialog never matches and is never dismissed.
 dismiss_anr() {
   adb shell rm -f /sdcard/anr.xml >/dev/null 2>&1
   adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || return 0
   A=$(adb shell cat /sdcard/anr.xml 2>/dev/null)
-  case "$A" in *"aerr_wait"*"isn't responding"*) ;; *) return 0;; esac
-  echo "system 'isn't responding' window on top (not the app): answering Wait and stopping the launcher"
+  # Title-scoped: ONLY the Pixel Launcher's own ANR dialog is answered here, so an ANR of the
+  # app under test (or any other app) is never tapped away by this helper.
+  case "$A" in *"Pixel Launcher isn't responding"*"aerr_wait"*) ;; *) return 0;; esac
+  echo "Pixel Launcher 'isn't responding' window on top: answering Wait and stopping the launcher"
   B=$(echo "$A" | grep -o 'aerr_wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '[0-9]\+,[0-9]\+\]\[[0-9]\+,[0-9]\+' | head -1)
   N=$(echo "$B" | sed 's/[^0-9]/ /g'); set -- $N
   [ -n "$4" ] && adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
