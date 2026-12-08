@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * dialog that is not ours) is interference, so the attempt is discarded and retried on a freshly cleared stage, up
  * to 6 attempts with a 2 s backoff so the launcher can settle between them. Only a stage where the real
  * dialog keeps coming back through every attempt fails the test. (3 attempts proved too few under sustained
- * launcher ANRs: publish run 48007537184 and attempt-5 run 48010970471 each burned all 3 on real dialogs.)
+ * launcher ANRs: Dec 8 runs 48007537184 and 48010970471 each burned all 3 attempts on real dialogs.)
  */
 @RunWith(AndroidJUnit4::class)
 class LauncherAnrGuardTest {
@@ -59,7 +59,7 @@ class LauncherAnrGuardTest {
     /**
      * Shows the test's own dialog and runs [body] with a fresh guard. Any attempt where the guard's clicks do not
      * match the dialog's own counter (a real dialog took some) or where a scan throws on a dialog that is not ours
-     * is retried on a freshly cleared stage, up to 3 attempts. The body's own assertions stay strict on every
+     * is retried on a freshly cleared stage, up to 6 attempts. The body's own assertions stay strict on every
      * attempt.
      */
     private fun withDialog(title: String, maxClicks: Int = 4, body: (guard: LauncherAnrGuard, waitClicks: AtomicInteger) -> Unit) {
