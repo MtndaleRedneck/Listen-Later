@@ -68,13 +68,21 @@ class LauncherAnrGuardTest {
             }
             // Hard stop for the same interference class (run 48030187739 flaked once on the force-stop
             // fix alone: the system can re-bind the launcher between attempts, and it ANRs again under
-            // load). anr_show_background=0 suppresses background-app ANR dialogs system-wide on this
-            // disposable CI emulator, so no launcher ANR dialog can ever appear mid-test. Test-only,
+            // load). anr_show_background=0 (secure namespace) suppresses background-app ANR dialogs system-wide
+            // on this disposable CI emulator, so no launcher ANR dialog can ever appear mid-test. Test-only,
             // CI emulator only; every assertion below is untouched. The read-back is logged so the run
             // output proves the setting took effect on this emulator image.
-            runCatching { classInst.uiAutomation.executeShellCommand("settings put global anr_show_background 0").close() }
+            // anr_show_background lives in Settings.Secure (AOSP Settings.java), not Global: a
+            // "global" put writes a dead key. Log the pre-write value too: if it reads 1 on this
+            // image, that is what let the launcher dialogs appear at all.
             runCatching {
-                val pfd = classInst.uiAutomation.executeShellCommand("settings get global anr_show_background")
+                val pfd0 = classInst.uiAutomation.executeShellCommand("settings get secure anr_show_background")
+                val before = ParcelFileDescriptor.AutoCloseInputStream(pfd0).use { it.readBytes() }.toString(Charsets.UTF_8).trim()
+                android.util.Log.i("LauncherAnrGuardTest", "anr_show_background before write: $before")
+            }
+            runCatching { classInst.uiAutomation.executeShellCommand("settings put secure anr_show_background 0").close() }
+            runCatching {
+                val pfd = classInst.uiAutomation.executeShellCommand("settings get secure anr_show_background")
                 val v = ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }.toString(Charsets.UTF_8).trim()
                 android.util.Log.i("LauncherAnrGuardTest", "anr_show_background read back as: $v")
             }
