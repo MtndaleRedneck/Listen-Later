@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,6 +40,33 @@ class LauncherAnrGuardTest {
 
     /** A real system ANR dialog touched this attempt; retry on a freshly cleared stage. */
     private class RealDialogInterference(msg: String) : Exception(msg)
+
+    /**
+     * Root cause of the Dec 8 CI failures (runs 48010970471 and 48013713856): every attempt lost exactly
+     * one guard click at t2, right after the activity launch. Launching the test activity backgrounds the
+     * emulator's Pixel Launcher, the already-loaded launcher ANRs, and its real system dialog appears
+     * mid-test and takes the guard's second Wait click. A stopped launcher cannot ANR and is not restarted
+     * until something asks for the home screen, so stop it before the class and again before each attempt:
+     * this removes the source of the interference instead of tolerating it. Pre-clear stays as the safety
+     * net for anything already showing.
+     */
+    private fun stopLauncher() {
+        for (pkg in listOf("com.google.android.apps.nexuslauncher", "com.android.launcher3")) {
+            runCatching { inst.uiAutomation.executeShellCommand("am force-stop $pkg").close() }
+        }
+    }
+
+    companion object {
+        private val classInst = InstrumentationRegistry.getInstrumentation()
+
+        @JvmStatic
+        @BeforeClass
+        fun stopLauncherBeforeClass() {
+            for (pkg in listOf("com.google.android.apps.nexuslauncher", "com.android.launcher3")) {
+                runCatching { classInst.uiAutomation.executeShellCommand("am force-stop $pkg").close() }
+            }
+        }
+    }
 
     /**
      * The emulator can show a REAL "Pixel Launcher isn't responding" dialog at any time. Dismiss it with a throwaway
@@ -70,6 +98,7 @@ class LauncherAnrGuardTest {
         while (attempt < 6) {
             attempt++
             if (lastInterference != null) Thread.sleep(2000)
+            stopLauncher()
             clearRealLauncherDialog()
             val clicks = AtomicInteger()
             try {
