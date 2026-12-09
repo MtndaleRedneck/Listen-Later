@@ -44,11 +44,6 @@ class QueueStore(context: Context) {
     /** Failed items clear themselves after this long. */
     private val skippedMaxAgeMs = 24 * 60 * 60 * 1000L
 
-    /** A version the user chose to skip; not offered again. */
-    var skippedUpdate: String?
-        get() = prefs.getString("skipped_update", null)
-        set(v) = prefs.edit().putString("skipped_update", v).apply()
-
     /** Set once the one-time move out of the old encrypted store has run. */
     var migrated: Boolean
         get() = prefs.getBoolean("migrated", false)

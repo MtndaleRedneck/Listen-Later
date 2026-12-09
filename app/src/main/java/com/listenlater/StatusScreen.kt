@@ -355,7 +355,6 @@ fun StatusScreen(store: CredStore, onSignedOut: () -> Unit, onSessionExpired: ()
         val current = BuildConfig.VERSION_NAME
         scope.launch {
             val info = withContext(Dispatchers.IO) { Updater.check(current) } ?: return@launch
-            if (info.versionName == queueStore.skippedUpdate) return@launch
             updateUi = UpdateUi.Offer(info)
         }
     }
@@ -895,10 +894,6 @@ fun StatusScreen(store: CredStore, onSignedOut: () -> Unit, onSessionExpired: ()
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("Android will ask you to confirm the install.", color = Muted)
-                        Spacer(Modifier.height(4.dp))
-                        HTextButton({ queueStore.skippedUpdate = u.info.versionName; updateUi = null }) {
-                            Text("Skip this version", color = SageText)
-                        }
                     }
                 },
                 confirmButton = { HTextButton({ startUpdate(u.info) }) { Text("Update", color = SageText) } },
