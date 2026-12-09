@@ -41,7 +41,7 @@ class QueueStore(context: Context) {
     /** A video the server refused, kept so he can Try again. Clears itself after about a day. */
     data class Skipped(val url: String, val title: String, val reason: String, val addedAt: Long = 0L)
 
-    /** Failed items clear themselves after this long. */
+    /** Failed items clear themselves after this long.  */
     private val skippedMaxAgeMs = 24 * 60 * 60 * 1000L
 
     /** Set once the one-time move out of the old encrypted store has run. */
