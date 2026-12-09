@@ -1,6 +1,6 @@
 ## What's new in 1.12.5
 
-December 8, 2026. The update dialog no longer has a Skip this version button: update now or later.
+December 9, 2026. The update dialog no longer has a Skip this version button: update now or later.
 
 ## What's new in 1.12.4
 

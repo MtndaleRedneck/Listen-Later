@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, tmp-ll-1125]
+    branches: [main]
     paths-ignore: ['docs/**']
   workflow_dispatch:
     inputs:
