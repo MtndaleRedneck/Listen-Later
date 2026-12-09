@@ -41,7 +41,7 @@ class QueueStore(context: Context) {
     /** A video the server refused, kept so he can Try again. Clears itself after about a day. */
     data class Skipped(val url: String, val title: String, val reason: String, val addedAt: Long = 0L)
 
-    /** Failed items clear themselves after this long.  */
+    /** Failed items clear themselves after this long. */
     private val skippedMaxAgeMs = 24 * 60 * 60 * 1000L
 
     /** Set once the one-time move out of the old encrypted store has run. */
@@ -128,8 +128,8 @@ class QueueStore(context: Context) {
     }
 
     /**
-     * The migration's one durable write: imported queue, skipped-update choice and the
-     * migrated marker land in a single editor commit, so no crash or failure can leave
+     * The migration's one durable write: imported queue and the migrated marker
+     * land in a single editor commit, so no crash or failure can leave
      * the imported queue in place with the marker unset - the state that would let a
      * later launch re-import stale legacy data over shares queued in between. Any
      * failure before this commit leaves both untouched, and the next launch retries.
@@ -140,7 +140,7 @@ class QueueStore(context: Context) {
      * backed up under migration_backup_queue. Returns commit()'s result: false means
      * the durable write is unconfirmed and the caller must keep the legacy source.
      */
-    fun importQueueAndMarkMigrated(rawQueue: String?, skippedUpdate: String?): Boolean = synchronized(QueueStore::class.java) {
+    fun importQueueAndMarkMigrated(rawQueue: String?): Boolean = synchronized(QueueStore::class.java) {
         val editor = prefs.edit()
         if (rawQueue != null) {
             try {
@@ -169,7 +169,6 @@ class QueueStore(context: Context) {
                 editor.putString("migration_backup_queue", rawQueue)
             }
         }
-        if (skippedUpdate != null) editor.putString("skipped_update", skippedUpdate)
         editor.putBoolean("migrated", true)
         editor.commit()
     }

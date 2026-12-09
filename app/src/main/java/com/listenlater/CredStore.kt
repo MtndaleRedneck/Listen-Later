@@ -17,8 +17,8 @@ import androidx.security.crypto.MasterKey
  * (the data is unreadable anyway) deletes and starts fresh; if even that fails,
  * the app runs signed out in memory and asks him to sign in - it never crash-loops.
  *
- * The share queue, retry counter and skipped-update choice are not secrets, so
- * they live in [QueueStore] (plain preferences) - a storage wipe then costs a
+ * The share queue and retry counter are not secrets, so they live in
+ * [QueueStore] (plain preferences) - a storage wipe then costs a
  * sign-in, never the queue.
  */
 class CredStore private constructor(private val appContext: Context, initialStore: SharedPreferences) {
@@ -174,8 +174,7 @@ class CredStore private constructor(private val appContext: Context, initialStor
     /**
      * Sign out ends the session only. Server, username, and the saved password
      * survive while Remember me is on; unchecking Remember me is what wipes the
-     * password. Pending shares, the feed link, and the skipped-update choice are
-     * account state and stay too.
+     * password. Pending shares and the feed link are account state and stay too.
      */
     fun signOut() {
         prefs.edit()
@@ -258,7 +257,7 @@ class CredStore private constructor(private val appContext: Context, initialStor
         }
 
         /**
-         * One-time move of the share queue, retry counter and skipped-update choice out of
+         * One-time move of the share queue and retry counter out of
          * the encrypted store into [QueueStore]. Runs on first launch after the update.
          */
         fun migrateToPlain(ctx: Context) {
@@ -272,10 +271,9 @@ class CredStore private constructor(private val appContext: Context, initialStor
             if (migrationSlowdownMs > 0) Thread.sleep(migrationSlowdownMs) // tests only; 0 in production
             // Reads first: a failure here writes nothing, and the next launch retries.
             val queue = enc.getString("queue", null)
-            val skippedUpdate = enc.getString("skipped_update", null)
             // Then one atomic write for the import and the marker together - no window
             // where imported data exists without the marker (see QueueStore).
-            val durable = plain.importQueueAndMarkMigrated(queue, skippedUpdate)
+            val durable = plain.importQueueAndMarkMigrated(queue)
             if (durable) {
                 try {
                     enc.edit().remove("queue").remove("attempts").remove("skipped_update").apply()
