@@ -1,3 +1,7 @@
+## What's new in 1.12.5
+
+The update dialog no longer has a Skip this version button: update now or later.
+
 ## What's new in 1.12.4
 
 December 8, 2026. The app icon now matches your phone's icon shape, and text colors match the shared design.
