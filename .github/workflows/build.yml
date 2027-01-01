@@ -106,7 +106,7 @@ jobs:
             export KEYSTORE_FILE="$RUNNER_TEMP/ci-throwaway.keystore"
             export KEYSTORE_PASSWORD=ci-throwaway
           fi
-          ./gradlew --no-daemon assembleRelease assembleDebug
+          ./gradlew --no-daemon ${{ inputs.publish && '--no-build-cache' || '' }} assembleRelease assembleDebug
 
       - name: Name the APK
         run: |

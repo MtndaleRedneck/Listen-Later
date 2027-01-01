@@ -2,7 +2,7 @@
 
 January 1, 2027.
 
-- A shared video now starts sending right away, even when your phone is saving battery.
+- Shares are now given higher priority so they can start sooner.
 - Updated to the newest app building blocks.
 
 ## What's new in 1.12.5
