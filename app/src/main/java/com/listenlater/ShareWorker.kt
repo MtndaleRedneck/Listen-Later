@@ -5,6 +5,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -256,6 +257,11 @@ class ShareWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                         .build()
                 )
                 .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .apply {
+                    // A share he just made runs right away even when Android is saving battery.
+                    // Only possible with no delay, so retries stay ordinary background work.
+                    if (delayMs == 0L) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                }
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniqueWork("share-send", ExistingWorkPolicy.REPLACE, req)
