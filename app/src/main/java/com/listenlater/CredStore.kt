@@ -46,10 +46,6 @@ class CredStore private constructor(private val appContext: Context, initialStor
         get() = prefs.getString("feedUrl", null)
         set(v) = prefs.edit().putString("feedUrl", v).apply()
 
-    var loginAtMs: Long
-        get() = prefs.getLong("loginAt", 0L)
-        set(v) = prefs.edit().putLong("loginAt", v).apply()
-
     private val _needsLogin = kotlinx.coroutines.flow.MutableStateFlow(prefs.getBoolean("needsLogin", false))
 
     /** Observable session-expired flag: the open screen reacts the moment the worker sets it. */
